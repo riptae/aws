@@ -37,3 +37,5 @@ initial commit
 
 [7]
 - AUTO SCALING GROUP
+*ec2_SG egress추가
+*userdata 공백 제거

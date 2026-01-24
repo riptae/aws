@@ -119,6 +119,14 @@ resource "aws_security_group" "ec2_sg" {
     security_groups = [aws_security_group.alb_sg.id]
   }
 
+  egress {
+    description = "outbound to all"
+    from_port = 0
+    to_port = 0
+    protocol = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
   tags = { Name = "ec2-sg" }
 }
 
@@ -200,14 +208,22 @@ resource "aws_launch_template" "app_lt" {
 
   #nginx
   user_data = base64encode(<<-EOF
-  
   #!/bin/bash
-  set -eux
+  set -euxo pipefail
+
+  # 로그 파일로 남기기
+  exec > >(tee /var/log/user-data.log | logger -t user-data -s 2>/dev/console) 2>&1
+
 
   dnf -y update
   dnf -y install nginx
   systemctl enable nginx
   systemctl start nginx
+
+  if systemctl is-active --quiet firewalld; then
+    firewall-cmd --permanent --add-service=http || true
+    firewall-cmd --reload || true
+  fi
 
   echo "OK - $(hostname) - $(date)" > /usr/share/nginx/html/index.html
   EOF
