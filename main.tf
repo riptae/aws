@@ -169,3 +169,54 @@ resource "aws_lb_listener" "http_80" {
     target_group_arn = aws_lb_target_group.app_tg.arn
   }
 }
+
+# [11] Launch Template
+data "aws_ami" "al2023" {
+  most_recent = true
+  owners      = ["amazon"]
+
+  filter {
+    name   = "name"
+    values = ["al2023-ami-*x86_64"]
+  }
+
+  filter {
+    name   = "architecture"
+    values = ["x86_64"]
+  }
+
+  filter {
+    name   = "virtualization-type"
+    values = ["hvm"]
+  }
+}
+
+resource "aws_launch_template" "app_lt" {
+  name_prefix   = "app-lt-"
+  image_id      = data.aws_ami.al2023.id
+  instance_type = "t3.micro"
+
+  vpc_security_group_ids = [aws_security_group.ec2_sg.id]
+
+  #nginx
+  user_data = base64encode(<<-EOF
+  
+  #!/bin/bash
+  set -eux
+
+  dnf -y update
+  dnf -y install nginx
+  systemctl enable nginx
+  systemctl start nginx
+
+  echo "OK - $(hostname) - $(date)" > /usr/share/nginx/html/index.html
+  EOF
+  )
+
+  tag_specifications {
+    resource_type = "instance"
+    tags = {
+      Name = "asg-web"
+    }
+  }
+}
