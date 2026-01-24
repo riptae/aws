@@ -121,3 +121,28 @@ resource "aws_security_group" "ec2_sg" {
 
   tags = { Name = "ec2-sg" }
 }
+
+# [8] TARGET GROUP
+resource "aws_lb_target_group" "app_tg" {
+  name        = "app-tg"
+  target_type = "instance" // ASG/EC2면 보통 instance
+  port        = 80
+  protocol    = "HTTP"
+  vpc_id      = aws_vpc.main.id
+
+  health_check {
+    enabled             = true
+    protocol            = "HTTP"
+    path                = "/"
+    port                = "traffic-port"
+    matcher             = "200-399"
+    interval            = 30
+    timeout             = 5
+    healthy_threshold   = 2
+    unhealthy_threshold = 2
+  }
+
+  deregistration_delay = 30
+
+  tags = { Name = "app-tg" }
+}
