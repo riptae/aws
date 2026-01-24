@@ -32,3 +32,8 @@ initial commit
 
 [6] // 260124
 - Launch Template
+
+-
+
+[7]
+- AUTO SCALING GROUP
