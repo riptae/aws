@@ -21,33 +21,33 @@ provider "aws" {
 
 # [1] VPC
 resource "aws_vpc" "main" {
-  cidr_block = "10.7.0.0/16"
-  enable_dns_support = true
+  cidr_block           = "10.7.0.0/16"
+  enable_dns_support   = true
   enable_dns_hostnames = true
-  tags = { Name = "ALB+ASG_VPC" }
+  tags                 = { Name = "ALB+ASG_VPC" }
 }
 
 # [2] subnets
 resource "aws_subnet" "public_a" {
-    vpc_id = aws_vpc.main.id
-    cidr_block = "10.7.1.0/24"
-    availability_zone = "ap-northeast-2a"
-    map_public_ip_on_launch = true
-    tags = { Name = "public_a"}
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = "10.7.1.0/24"
+  availability_zone       = "ap-northeast-2a"
+  map_public_ip_on_launch = true
+  tags                    = { Name = "public_a" }
 }
 
 resource "aws_subnet" "public_b" {
-    vpc_id = aws_vpc.main.id
-    cidr_block = "10.7.2.0/24"
-    availability_zone = "ap-northeast-2b"
-    map_public_ip_on_launch = true
-    tags = { Name = "public_b"}
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = "10.7.2.0/24"
+  availability_zone       = "ap-northeast-2b"
+  map_public_ip_on_launch = true
+  tags                    = { Name = "public_b" }
 }
 
 # [3] igw
 resource "aws_internet_gateway" "igw" {
   vpc_id = aws_vpc.main.id
-  tags = { Name = "igw"}
+  tags   = { Name = "igw" }
 }
 
 # [4] route table
@@ -57,16 +57,67 @@ resource "aws_route_table" "rt" {
     cidr_block = "0.0.0.0/0"
     gateway_id = aws_internet_gateway.igw.id
   }
-  tags = {Name = " rt "}
+  tags = { Name = " rt " }
 }
 
 # [5] assoc
 resource "aws_route_table_association" "public_assoc_a" {
-    subnet_id = aws_subnet.public_a.id
-    route_table_id = aws_route_table.rt.id
+  subnet_id      = aws_subnet.public_a.id
+  route_table_id = aws_route_table.rt.id
 }
 
 resource "aws_route_table_association" "public_assoc_b" {
-    subnet_id = aws_subnet.public_b.id
-    route_table_id = aws_route_table.rt.id
+  subnet_id      = aws_subnet.public_b.id
+  route_table_id = aws_route_table.rt.id
+}
+
+# [6] ALB SG
+resource "aws_security_group" "alb_sg" {
+  name        = "alb-sg"
+  description = "ALB allow inbound HTTP/HTTPS from Internet"
+  vpc_id      = aws_vpc.main.id
+
+  ingress {
+    description = "HTTP"
+    from_port   = 80
+    to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  ingress {
+    description = "HTTPS"
+    from_port   = 443
+    to_port     = 443
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    description = "outbound to ALL"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = { Name = "alb-sg" }
+
+}
+
+# [7] EC2 SG
+resource "aws_security_group" "ec2_sg" {
+  name        = "ec2-sg"
+  description = "EC2 allow inbound 80 only from ALB SG"
+  vpc_id      = aws_vpc.main.id
+
+  ingress {
+    description     = "HTTP from ALB SG"
+    from_port       = 80
+    to_port         = 80
+    protocol        = "tcp"
+    security_groups = [aws_security_group.alb_sg.id]
+  }
+
+  tags = { Name = "ec2-sg" }
 }
